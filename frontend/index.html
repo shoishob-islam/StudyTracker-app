@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Study Tracker</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: 60px auto;
+            padding: 25px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2563eb;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 30px;
+        }
+
+        .task-form {
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 15px;
+            min-width: 0;
+        }
+
+        button {
+            padding: 11px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            color: white;
+        }
+
+        .add-btn {
+            background: #2563eb;
+        }
+
+        .delete-btn {
+            background: #dc2626;
+        }
+
+        .complete-btn {
+            background: #16a34a;
+        }
+
+        .task-list {
+            margin-top: 25px;
+            padding: 0;
+            list-style: none;
+        }
+
+        .task-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 13px;
+            margin-bottom: 10px;
+            background: #f8fafc;
+            border-radius: 7px;
+        }
+
+        .task-title {
+            overflow-wrap: anywhere;
+        }
+
+        .completed {
+            text-decoration: line-through;
+            color: #94a3b8;
+        }
+
+        .actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        #message {
+            text-align: center;
+            color: #dc2626;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                margin: 20px 12px;
+            }
+
+            .task-item {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>Study Tracker</h1>
+        <p class="subtitle">Manage your daily study tasks</p>
+
+        <!-- Form to add new tasks -->
+        <form id="taskForm" class="task-form">
+            <input type="text" id="taskInput" placeholder="Enter a new task..." required>
+            <button type="submit" class="add-btn">Add</button>
+        </form>
+
+        <!-- Tasks will appear here -->
+        <ul id="taskList" class="task-list"></ul>
+
+        <p id="message"></p>
+    </div>
+
+    <script>
+        // Backend API address (তোমার dotnet run-এ যে পোর্ট দেখাবে, সেটি এখানে বসাবে)
+        const API_URL = "http://localhost:5000/api/tasks";
+
+        const taskForm = document.getElementById("taskForm");
+        const taskInput = document.getElementById("taskInput");
+        const taskList = document.getElementById("taskList");
+        const message = document.getElementById("message");
+
+        // Show error messages
+        function showError(error) {
+            console.error(error);
+            message.textContent = error.message || "Something went wrong.";
+        }
+
+        // GET: Load all tasks
+        async function loadTasks() {
+            try {
+                message.textContent = "";
+                const response = await fetch(API_URL);
+
+                if (!response.ok) {
+                    throw new Error("Could not load tasks.");
+                }
+
+                const tasks = await response.json();
+                renderTasks(tasks);
+            } catch (error) {
+                showError(error);
+            }
+        }
+
+        // Display tasks in the browser
+        function renderTasks(tasks) {
+            taskList.innerHTML = "";
+
+            if (tasks.length === 0) {
+                const emptyMessage = document.createElement("li");
+                emptyMessage.textContent = "No tasks yet. Add your first task!";
+                taskList.appendChild(emptyMessage);
+                return;
+            }
+
+            tasks.forEach(task => {
+                const li = document.createElement("li");
+                li.className = "task-item";
+
+                const title = document.createElement("span");
+                title.className = "task-title";
+                title.textContent = task.title;
+
+                if (task.isCompleted) {
+                    title.classList.add("completed");
+                }
+
+                const actions = document.createElement("div");
+                actions.className = "actions";
+
+                // Complete / Undo button
+                const completeBtn = document.createElement("button");
+                completeBtn.className = "complete-btn";
+                completeBtn.textContent = task.isCompleted ? "Undo" : "Done";
+
+                completeBtn.addEventListener("click", () => {
+                    updateTask(task.id, !task.isCompleted);
+                });
+
+                // Delete button
+                const deleteBtn = document.createElement("button");
+                deleteBtn.className = "delete-btn";
+                deleteBtn.textContent = "Delete";
+
+                deleteBtn.addEventListener("click", () => {
+                    deleteTask(task.id);
+                });
+
+                actions.appendChild(completeBtn);
+                actions.appendChild(deleteBtn);
+
+                li.appendChild(title);
+                li.appendChild(actions);
+
+                taskList.appendChild(li);
+            });
+        }
+
+        // POST: Add a new task
+        taskForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const title = taskInput.value.trim();
+            if (!title) return;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        title: title
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error("Could not add task.");
+                }
+
+                taskInput.value = "";
+                loadTasks();
+            } catch (error) {
+                showError(error);
+            }
+        });
+
+        // PUT: Update task status
+        async function updateTask(id, isCompleted) {
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        isCompleted: isCompleted
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error("Could not update task.");
+                }
+
+                loadTasks();
+            } catch (error) {
+                showError(error);
+            }
+        }
+
+        // DELETE: Remove a task
+        async function deleteTask(id) {
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: "DELETE"
+                });
+
+                if (!response.ok) {
+                    throw new Error("Could not delete task.");
+                }
+
+                loadTasks();
+            } catch (error) {
+                showError(error);
+            }
+        }
+
+        // Load tasks when page opens
+        loadTasks();
+    </script>
+
+</body>
+</html>

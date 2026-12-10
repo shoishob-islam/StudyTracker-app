@@ -1,0 +1,12 @@
+# .NET generated files
+bin/
+obj/
+
+# Visual Studio files
+.vs/
+*.user
+*.suo
+
+# OS generated files
+Thumbs.db
+.DS_Store
